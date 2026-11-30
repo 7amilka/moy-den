@@ -55,9 +55,7 @@
   .icon-btn:active { transform: scale(0.96); }
   .icon-btn.on { color: var(--green); border-color: var(--green); }
 
-  .days {
-    display: flex; gap: 4px; margin-bottom: 12px;
-  }
+  .days { display: flex; gap: 4px; margin-bottom: 12px; }
   .day-btn {
     flex: 1; min-width: 0;
     background: var(--card); border: 2px solid transparent;
@@ -148,6 +146,7 @@
     display: inline-block; margin-top: 3px;
   }
   .task.priority .box { border-color: var(--orange); }
+  .task.custom .box { border-color: #a78bfa; }
 
   .actions {
     display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap;
@@ -171,7 +170,6 @@
   .congrats.show { display: block; }
   .congrats h3 { color: #86efac; margin-bottom: 3px; font-size: 1.1rem; }
 
-  /* Modal */
   .modal-overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,0.8);
     display: none; align-items: flex-end; justify-content: center;
@@ -188,6 +186,7 @@
     .modal { border-radius: 18px; border-bottom: 1px solid var(--border); }
   }
   .modal h3 { margin-bottom: 10px; font-size: 1.15rem; }
+  .modal h4 { margin: 14px 0 8px; font-size: 0.95rem; }
   .modal p { color: var(--muted); font-size: 0.88rem; margin-bottom: 10px; line-height: 1.4; }
   .modal input[type="password"], .modal input[type="text"] {
     width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border);
@@ -213,17 +212,31 @@
     font-size: 0.82rem; color: var(--muted); line-height: 1.45;
     margin-bottom: 12px;
   }
-  .help-block code {
-    background: #1e293b; padding: 1px 5px; border-radius: 4px; color: var(--accent);
-    font-size: 0.8rem;
+  .parent-section {
+    background: var(--bg); border-radius: 12px; padding: 12px;
+    margin-bottom: 12px; border: 1px solid var(--border);
+  }
+  .parent-section label {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 0.9rem; margin-bottom: 8px; cursor: pointer;
+  }
+  .parent-section input[type="checkbox"] {
+    width: 18px; height: 18px; accent-color: var(--accent);
+  }
+  .custom-list { margin-top: 8px; }
+  .custom-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); padding: 8px 10px; border-radius: 8px;
+    margin-bottom: 6px; font-size: 0.88rem;
+  }
+  .custom-item button {
+    background: none; border: none; color: var(--red); font-size: 1.1rem; cursor: pointer;
   }
 
   footer {
     text-align: center; color: var(--muted); font-size: 0.72rem;
     margin-top: 18px; opacity: 0.65; line-height: 1.4;
   }
-
-  /* Toast */
   .toast {
     position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
     background: #1e293b; color: var(--text); padding: 12px 18px;
@@ -257,7 +270,7 @@
 
 <div class="congrats" id="congrats">
   <h3>🔥 День закрыт!</h3>
-  <div>Отличная работа! Все задания выполнены.</div>
+  <div id="congratsText">Отличная работа! Все задания выполнены.</div>
 </div>
 
 <div class="now-banner" id="nowBanner"></div>
@@ -276,7 +289,7 @@
 
 <div class="toast" id="toast"></div>
 
-<!-- Parent / Help Modal -->
+<!-- Parent Modal -->
 <div class="modal-overlay" id="parentModal">
   <div class="modal">
     <button class="close-x" id="closeParentBtn">×</button>
@@ -291,20 +304,32 @@
     </div>
     <div id="parentScreen" style="display:none;">
       <h3>Панель родителя</h3>
-      <p>История выполнения (последние 14 дней)</p>
-      <div id="historyList"></div>
-      <hr style="border-color:var(--border);margin:14px 0;">
-      <h4 style="margin-bottom:8px;font-size:0.95rem;">Как открыть на телефоне в домашней сети</h4>
-      <div class="help-block">
-        <strong>Локально (домашняя сеть):</strong><br>
-        1. Положи в одну папку файлы: <code>planner.html</code>, <code>manifest.json</code> и папку <code>icons</code><br>
-        2. В этой папке запусти: <code>python -m http.server 8080</code><br>
-        3. Узнай IP (<code>ipconfig</code>) и открой на телефоне:<br>
-        <code>http://IP:8080/planner.html</code><br>
-        4. В Safari → Поделиться → На экран «Домой».<br><br>
-        <strong>Постоянный доступ:</strong> можно бесплатно разместить на GitHub Pages или Netlify (см. инструкцию у разработчика).
+
+      <div class="parent-section">
+        <h4 style="margin-top:0;">Настройки выбранного дня</h4>
+        <p id="parentDayName" style="margin-bottom:10px;"></p>
+        <label>
+          <input type="checkbox" id="noSectionCheck">
+          Нет секции сегодня (MMA / английский) — можно поспать дольше
+        </label>
       </div>
-      <h4 style="margin-bottom:8px;font-size:0.95rem;">Сменить PIN</h4>
+
+      <div class="parent-section">
+        <h4 style="margin-top:0;">Добавить задание</h4>
+        <input type="text" id="customTaskInput" placeholder="Например: Выкинуть мусор">
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <button class="btn primary" style="flex:1;" id="addTaskTodayBtn">На сегодня</button>
+          <button class="btn" style="flex:1;" id="addTaskAllBtn">На все дни</button>
+        </div>
+        <div class="custom-list" id="customList"></div>
+      </div>
+
+      <h4>История (14 дней)</h4>
+      <div id="historyList"></div>
+
+      <hr style="border-color:var(--border);margin:14px 0;">
+
+      <h4>Сменить PIN</h4>
       <input type="password" id="newPin" placeholder="Новый PIN (мин. 4 символа)" maxlength="8" inputmode="numeric">
       <button class="btn primary" style="width:100%;margin-bottom:10px;" id="savePinBtn">Сохранить PIN</button>
       <button class="btn danger" style="width:100%;" id="resetAllBtn">Сбросить ВСЕ данные</button>
@@ -319,8 +344,8 @@
 
   const DAYS_SHORT = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
   const DAYS_FULL  = ["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"];
+  const PRAISES = ["Молодец!", "Отлично!", "Так держать!", "Супер!", "Красавчик!", "Огонь!", "Ёу, круто!"];
 
-  // Local date YYYY-MM-DD (avoids UTC shift)
   function localDateStr(d) {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -329,85 +354,137 @@
   }
 
   function todayIdx() {
-    const d = new Date().getDay(); // 0=Sun
+    const d = new Date().getDay();
     return d === 0 ? 6 : d - 1;
   }
 
-  function dayKey(idx) {
+  function dateForIdx(idx) {
     const d = new Date();
-    const diff = idx - todayIdx();
-    d.setDate(d.getDate() + diff);
-    return "planner_" + localDateStr(d);
+    d.setDate(d.getDate() + (idx - todayIdx()));
+    return localDateStr(d);
   }
 
-  // Tasks ordered by real day flow for a 12yo
+  function dayKey(idx) {
+    return "planner_" + dateForIdx(idx);
+  }
+
+  // --- Overrides & custom tasks ---
+  function getOverrides() {
+    try { return JSON.parse(localStorage.getItem("planner_overrides") || "{}"); } catch(e) { return {}; }
+  }
+  function saveOverrides(obj) {
+    localStorage.setItem("planner_overrides", JSON.stringify(obj));
+  }
+  function isNoSection(idx) {
+    const o = getOverrides()[dateForIdx(idx)];
+    return o && o.noSection;
+  }
+  function setNoSection(idx, val) {
+    const o = getOverrides();
+    const key = dateForIdx(idx);
+    if (!o[key]) o[key] = {};
+    o[key].noSection = !!val;
+    saveOverrides(o);
+  }
+
+  function getCustomTasks() {
+    try { return JSON.parse(localStorage.getItem("planner_custom") || "[]"); } catch(e) { return []; }
+  }
+  function saveCustomTasks(arr) {
+    localStorage.setItem("planner_custom", JSON.stringify(arr));
+  }
+
+  // --- Build tasks for a day ---
   function tasksFor(dayIdx) {
     const t = [];
     const isWeekday = dayIdx <= 4;
-    const isMMA = dayIdx === 0 || dayIdx === 2 || dayIdx === 4;
-    const isEng = dayIdx === 1 || dayIdx === 3;
+    const noSec = isNoSection(dayIdx);
+    const isMMA = !noSec && (dayIdx === 0 || dayIdx === 2 || dayIdx === 4);
+    const isEng = !noSec && (dayIdx === 1 || dayIdx === 3);
 
-    // --- УТРО ---
+    // УТРО — всегда базовые процедуры
     if (isWeekday) {
       if (isMMA) {
+        t.push({ g: "Утро", t: "Подъём", n: "Пора вставать — сегодня MMA", time: "07:45", p: true });
+        t.push({ g: "Утро", t: "Чистка зубов и умывание", n: "Быстро и качественно" });
+        t.push({ g: "Утро", t: "Быстрая разминка 5 минут", n: "Суставы + немного кардио" });
         t.push({ g: "Утро", t: "MMA", n: "Секция 08:30–10:00. Не опаздывай!", time: "08:30", p: true });
       } else if (isEng) {
+        t.push({ g: "Утро", t: "Подъём", n: "Пора вставать — сегодня английский", time: "08:15", p: true });
+        t.push({ g: "Утро", t: "Чистка зубов и умывание", n: "Быстро и качественно" });
+        t.push({ g: "Утро", t: "Быстрая разминка 5 минут", n: "Суставы + немного кардио" });
         t.push({ g: "Утро", t: "Английский", n: "Занятие 09:00–10:30", time: "09:00", p: true });
+      } else {
+        // Будний без секции
+        t.push({ g: "Утро", t: "Подъём", n: "Можно чуть подольше — секции нет", time: "09:00", p: true });
+        t.push({ g: "Утро", t: "Чистка зубов и умывание" });
+        t.push({ g: "Утро", t: "Быстрая разминка 5 минут" });
       }
-      t.push({ g: "Утро", t: "Поесть после занятия", n: "Вернулся домой — сначала еда" });
+      t.push({ g: "Утро", t: "Поесть", n: "Завтрак / еда после занятия" });
       t.push({ g: "Утро", t: "Уборка в комнате", n: "Порядок перед школой" });
       t.push({ g: "Утро", t: "Подготовиться к школе", n: "Рюкзак, форма, тетради, зарядка телефона" });
     } else {
-      t.push({ g: "Утро", t: "Подъём без будильника", n: "Выходной — можно чуть подольше" });
+      t.push({ g: "Утро", t: "Подъём", n: "Выходной — без будильника", p: true });
+      t.push({ g: "Утро", t: "Чистка зубов и умывание" });
+      t.push({ g: "Утро", t: "Быстрая разминка 5 минут" });
       t.push({ g: "Утро", t: "Завтрак" });
       t.push({ g: "Утро", t: "Уборка в комнате" });
     }
 
-    // --- СПОРТ (ежедневно, лучше утром или сразу после занятий) ---
-    t.push({ g: "Спорт", t: "Турник — 15 минут", n: "Подтягивания / вис. Можно разбить на подходы" });
+    // СПОРТ
+    t.push({ g: "Спорт", t: "Турник — 15 минут", n: "Подтягивания / вис. Можно разбить" });
     t.push({ g: "Спорт", t: "Отжимания + приседания", n: "По 2–3 подхода" });
     t.push({ g: "Спорт", t: "Гантели (первый подход)", n: "Утро или после школы" });
 
-    // --- ШКОЛА ---
+    // ШКОЛА
     if (isWeekday) {
       t.push({ g: "Школа", t: "Школа 13:15–19:00", n: "Дойти вовремя, быть внимательным", time: "13:15", p: true });
-      t.push({ g: "Школа", t: "Домашние задания", n: "Сделать всё заданное. Лучше сразу после ужина", p: true });
+      t.push({ g: "Школа", t: "Домашние задания", n: "Сделать всё заданное", p: true });
     }
 
-    // --- ДОМ ---
-    if (isWeekday) {
-      t.push({ g: "Дом", t: "Ужин", n: "После школы" });
-    }
+    // ДОМ
+    if (isWeekday) t.push({ g: "Дом", t: "Ужин", n: "После школы" });
     t.push({ g: "Дом", t: "Пропылесосить весь дом", n: "Ежедневно" });
     t.push({ g: "Дом", t: "Уборка у попугаев", n: "Клетка, вода, корм" });
-    t.push({ g: "Дом", t: "Порядок в комнате (вечер)", n: "Быстрая проверка перед сном" });
+    t.push({ g: "Дом", t: "Порядок в комнате (вечер)", n: "Быстрая проверка" });
 
-    // Второй подход гантелей
     t.push({ g: "Спорт", t: "Гантели (второй подход)", n: "Вечер" });
 
-    // --- ВЕЧЕР ---
-    t.push({ g: "Вечер", t: "1 час за компьютером", n: "Только после всех дел. Таймер!" });
+    // ВЕЧЕР
+    t.push({ g: "Вечер", t: "1 час за компьютером", n: "Только после всех дел" });
     t.push({ g: "Вечер", t: "Подготовка ко сну", n: "Душ, зубы, телефон на зарядку в другой комнате" });
-    t.push({ g: "Вечер", t: "Лечь спать до 23:00", n: "Сон = сила и рост. Цель 23:00", time: "23:00", p: true });
+    t.push({ g: "Вечер", t: "Лечь спать до 23:00", n: "Сон = сила и рост", time: "23:00", p: true });
+
+    // Custom tasks
+    const customs = getCustomTasks();
+    const todayStr = dateForIdx(dayIdx);
+    customs.forEach(function (c) {
+      if (c.allDays || c.date === todayStr) {
+        t.push({ g: "Дом", t: c.text, n: "Задание от родителя", custom: true, customId: c.id });
+      }
+    });
 
     return t;
   }
 
   function scheduleText(dayIdx) {
+    const noSec = isNoSection(dayIdx);
+    if (noSec) {
+      return "<strong>Сегодня без секции</strong><br>Можно встать позже → утренние процедуры → школа 13:15–19:00 → дела → спорт → компьютер → сон 23:00";
+    }
     if (dayIdx === 0 || dayIdx === 2 || dayIdx === 4) {
-      return "<strong>Сегодня MMA</strong><br>08:30–10:00 → домой → поесть → комната → сборы → школа 13:15–19:00 → ужин → дела → спорт → компьютер → сон 23:00";
+      return "<strong>Сегодня MMA</strong><br>Подъём 07:45 → зубы → разминка → MMA 08:30–10:00 → домой → школа 13:15–19:00 → дела → сон 23:00";
     }
     if (dayIdx === 1 || dayIdx === 3) {
-      return "<strong>Сегодня английский</strong><br>09:00–10:30 → домой → поесть → комната → сборы → школа 13:15–19:00 → ужин → дела → спорт → компьютер → сон 23:00";
+      return "<strong>Сегодня английский</strong><br>Подъём 08:15 → зубы → разминка → английский 09:00–10:30 → школа 13:15–19:00 → дела → сон 23:00";
     }
     return "<strong>Выходной</strong><br>Спорт, уборка, попугаи, сон до 23:00. Остальное — свободное время.";
   }
 
-  // Which block is "now" based on hour
   function currentBlockName() {
     const h = new Date().getHours();
     if (h < 12) return "Утро";
-    if (h < 14) return "Спорт"; // transition
+    if (h < 14) return "Спорт";
     if (h < 19) return "Школа";
     if (h < 21) return "Дом";
     return "Вечер";
@@ -417,43 +494,36 @@
   let notifEnabled = localStorage.getItem("planner_notif") === "1";
 
   function loadState(idx) {
-    try {
-      return JSON.parse(localStorage.getItem(dayKey(idx !== undefined ? idx : current)) || "{}");
-    } catch (e) { return {}; }
+    try { return JSON.parse(localStorage.getItem(dayKey(idx !== undefined ? idx : current)) || "{}"); }
+    catch (e) { return {}; }
   }
-
   function saveState(state) {
     localStorage.setItem(dayKey(current), JSON.stringify(state));
     saveHistory();
     updateStreak();
   }
-
   function saveHistory() {
     const hist = JSON.parse(localStorage.getItem("planner_history") || "{}");
     const key = dayKey(current);
     const tasks = tasksFor(current);
     const state = loadState();
-    const done = Object.keys(state).filter(k => state[k]).length;
+    const done = Object.keys(state).filter(function (k) { return state[k]; }).length;
     hist[key] = { done: done, total: tasks.length, date: key.replace("planner_", "") };
     const keys = Object.keys(hist).sort().slice(-30);
     const cleaned = {};
     keys.forEach(function (k) { cleaned[k] = hist[k]; });
     localStorage.setItem("planner_history", JSON.stringify(cleaned));
   }
-
-  function getPin() {
-    return localStorage.getItem("planner_pin") || "1234";
-  }
+  function getPin() { return localStorage.getItem("planner_pin") || "1234"; }
 
   function showToast(msg) {
     const el = document.getElementById("toast");
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(window._toastT);
-    window._toastT = setTimeout(function () { el.classList.remove("show"); }, 2500);
+    window._toastT = setTimeout(function () { el.classList.remove("show"); }, 2200);
   }
 
-  // ---------- Render ----------
   function renderDays() {
     const el = document.getElementById("days");
     el.innerHTML = "";
@@ -463,10 +533,7 @@
       btn.type = "button";
       btn.className = "day-btn" + (i === current ? " active" : "") + (i === tIdx ? " today-mark" : "");
       btn.textContent = name;
-      btn.addEventListener("click", function () {
-        current = i;
-        render();
-      });
+      btn.addEventListener("click", function () { current = i; render(); });
       el.appendChild(btn);
     });
   }
@@ -479,11 +546,9 @@
     renderDays();
     document.getElementById("schedule").innerHTML = scheduleText(current);
 
-    // Now banner (only for today)
     const nowEl = document.getElementById("nowBanner");
     if (current === tIdx) {
-      const block = currentBlockName();
-      nowEl.innerHTML = "<strong>Сейчас:</strong> время блока «" + block + "». Смотри задания ниже.";
+      nowEl.innerHTML = "<strong>Сейчас:</strong> время блока «" + currentBlockName() + "». Смотри задания ниже.";
       nowEl.classList.add("show");
     } else {
       nowEl.classList.remove("show");
@@ -497,7 +562,7 @@
 
     tasks.forEach(function (item, idx) {
       if (!groups[item.g]) groups[item.g] = [];
-      groups[item.g].push({ g: item.g, t: item.t, n: item.n, time: item.time, p: item.p, idx: idx });
+      groups[item.g].push(Object.assign({}, item, { idx: idx }));
     });
 
     const icons = { "Утро": "🌅", "Школа": "🎒", "Спорт": "💪", "Дом": "🧹", "Вечер": "🌙" };
@@ -508,7 +573,8 @@
       html += '<section class="' + (isCur ? "current-block" : "") + '"><h2>' + (icons[g] || "•") + " " + g + (isCur ? " · сейчас" : "") + "</h2>";
       groups[g].forEach(function (item) {
         const done = !!state[item.idx];
-        html += '<div class="task' + (done ? " done" : "") + (item.p ? " priority" : "") + '" data-idx="' + item.idx + '" role="button" tabindex="0">';
+        const cls = "task" + (done ? " done" : "") + (item.p ? " priority" : "") + (item.custom ? " custom" : "");
+        html += '<div class="' + cls + '" data-idx="' + item.idx + '" role="button" tabindex="0">';
         html += '<div class="box">' + (done ? "✓" : "") + "</div>";
         html += "<div><div class=\"task-title\">" + item.t + "</div>";
         if (item.n) html += '<div class="note">' + item.n + "</div>";
@@ -543,16 +609,14 @@
         streak++;
         d.setDate(d.getDate() - 1);
       } else if (i === 0) {
-        // today not yet 80% — look at yesterday
         d.setDate(d.getDate() - 1);
         continue;
       } else break;
     }
-    const el = document.getElementById("streak");
-    el.textContent = streak > 0 ? "🔥 " + streak + " дн." : "";
+    document.getElementById("streak").textContent = streak > 0 ? "🔥 " + streak + " дн." : "";
   }
 
-  // ---------- Toggle (event delegation — reliable on mobile) ----------
+  // Toggle tasks
   document.getElementById("lists").addEventListener("click", function (e) {
     const task = e.target.closest(".task");
     if (!task) return;
@@ -563,14 +627,12 @@
     const wasDone = !!state[idx];
     state[idx] = !wasDone;
     saveState(state);
-    // Update only this task visually + progress (faster feel)
     task.classList.toggle("done", !wasDone);
     task.querySelector(".box").textContent = !wasDone ? "✓" : "";
     const tasks = tasksFor(current);
     updateProgress(tasks.length, state);
     if (!wasDone) {
-      showToast("Готово ✓");
-      // Check if day completed
+      showToast(PRAISES[Math.floor(Math.random() * PRAISES.length)]);
       const doneCount = Object.keys(state).filter(function (k) { return state[k]; }).length;
       if (doneCount === tasks.length) {
         showToast("День закрыт! 🔥");
@@ -581,7 +643,6 @@
     }
   });
 
-  // Keyboard support
   document.getElementById("lists").addEventListener("keydown", function (e) {
     if (e.key === "Enter" || e.key === " ") {
       const task = e.target.closest(".task");
@@ -589,7 +650,6 @@
     }
   });
 
-  // Buttons
   document.getElementById("resetBtn").addEventListener("click", function () {
     if (confirm("Сбросить все галочки за этот день?")) {
       localStorage.removeItem(dayKey(current));
@@ -602,7 +662,7 @@
     render();
   });
 
-  // ---------- Parent ----------
+  // Parent
   function openParent() {
     document.getElementById("pinScreen").style.display = "block";
     document.getElementById("parentScreen").style.display = "none";
@@ -626,12 +686,64 @@
     if (val === getPin()) {
       document.getElementById("pinScreen").style.display = "none";
       document.getElementById("parentScreen").style.display = "block";
+      // Fill parent controls
+      document.getElementById("parentDayName").textContent = "День: " + DAYS_FULL[current];
+      document.getElementById("noSectionCheck").checked = isNoSection(current);
+      renderCustomList();
       renderHistory();
     } else {
       showToast("Неверный PIN");
       document.getElementById("pinInput").value = "";
     }
   }
+
+  document.getElementById("noSectionCheck").addEventListener("change", function () {
+    setNoSection(current, this.checked);
+    render();
+    showToast(this.checked ? "Секция отключена на этот день" : "Секция снова активна");
+  });
+
+  function renderCustomList() {
+    const list = getCustomTasks();
+    const el = document.getElementById("customList");
+    if (list.length === 0) {
+      el.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">Пока нет дополнительных заданий</p>';
+      return;
+    }
+    el.innerHTML = list.map(function (c) {
+      const label = c.allDays ? "все дни" : c.date;
+      return '<div class="custom-item"><span>' + c.text + ' <small style="color:var(--muted)">(' + label + ')</small></span><button data-id="' + c.id + '">×</button></div>';
+    }).join("");
+    el.querySelectorAll("button").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const id = btn.getAttribute("data-id");
+        const next = getCustomTasks().filter(function (c) { return c.id !== id; });
+        saveCustomTasks(next);
+        renderCustomList();
+        render();
+        showToast("Задание удалено");
+      });
+    });
+  }
+
+  function addCustom(allDays) {
+    const text = document.getElementById("customTaskInput").value.trim();
+    if (!text) { showToast("Напиши текст задания"); return; }
+    const list = getCustomTasks();
+    list.push({
+      id: Date.now().toString(36),
+      text: text,
+      allDays: !!allDays,
+      date: allDays ? null : dateForIdx(current)
+    });
+    saveCustomTasks(list);
+    document.getElementById("customTaskInput").value = "";
+    renderCustomList();
+    render();
+    showToast("Задание добавлено");
+  }
+  document.getElementById("addTaskTodayBtn").addEventListener("click", function () { addCustom(false); });
+  document.getElementById("addTaskAllBtn").addEventListener("click", function () { addCustom(true); });
 
   function renderHistory() {
     const hist = JSON.parse(localStorage.getItem("planner_history") || "{}");
@@ -658,7 +770,7 @@
   });
 
   document.getElementById("resetAllBtn").addEventListener("click", function () {
-    if (confirm("Удалить ВСЮ историю и все галочки? Это нельзя отменить.")) {
+    if (confirm("Удалить ВСЮ историю, задания и настройки?")) {
       Object.keys(localStorage).forEach(function (k) {
         if (k.indexOf("planner_") === 0) localStorage.removeItem(k);
       });
@@ -668,7 +780,7 @@
     }
   });
 
-  // ---------- Notifications ----------
+  // Notifications
   function updateNotifBtn() {
     const btn = document.getElementById("notifBtn");
     if (notifEnabled && "Notification" in window && Notification.permission === "granted") {
@@ -679,12 +791,8 @@
       btn.textContent = "🔔";
     }
   }
-
   function toggleNotif() {
-    if (!("Notification" in window)) {
-      showToast("Уведомления не поддерживаются в этом браузере");
-      return;
-    }
+    if (!("Notification" in window)) { showToast("Уведомления не поддерживаются"); return; }
     if (Notification.permission === "granted") {
       notifEnabled = !notifEnabled;
       localStorage.setItem("planner_notif", notifEnabled ? "1" : "0");
@@ -702,50 +810,16 @@
         localStorage.setItem("planner_notif", "1");
         updateNotifBtn();
         showToast("Напоминания включены");
-        try { new Notification("Мой день", { body: "Напоминания работают. Я подскажу про важные дела." }); } catch (e) {}
       } else {
         showToast("Нужно разрешение на уведомления");
       }
     });
   }
 
-  // Simple time-based check (every 60s) for today only
-  function checkReminders() {
-    if (!notifEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
-    if (current !== todayIdx()) return;
-    const h = new Date().getHours();
-    const m = new Date().getMinutes();
-    const state = loadState();
-    const tasks = tasksFor(current);
-
-    // Bedtime warning ~22:30
-    if (h === 22 && m >= 25 && m <= 35) {
-      const bedIdx = tasks.findIndex(function (t) { return t.t.indexOf("Лечь спать") !== -1; });
-      if (bedIdx >= 0 && !state[bedIdx]) {
-        try { new Notification("Пора готовиться ко сну", { body: "Цель — лечь до 23:00. Заверши дела и выключи компьютер." }); } catch (e) {}
-      }
-    }
-    // Morning sports / section soft reminder (once around 8:00 on MMA days)
-    if ((current === 0 || current === 2 || current === 4) && h === 8 && m <= 10) {
-      const mmaIdx = tasks.findIndex(function (t) { return t.t === "MMA"; });
-      if (mmaIdx >= 0 && !state[mmaIdx]) {
-        try { new Notification("MMA сегодня", { body: "Секция в 08:30. Соберись и выходи вовремя!" }); } catch (e) {}
-      }
-    }
-  }
-
-  // ---------- Init ----------
-  document.getElementById("notifBtn").addEventListener("click", function (e) { /* handled by onclick for simplicity */ });
-  // already has onclick
-
+  // Init
   current = todayIdx();
   render();
   updateStreak();
-  setInterval(checkReminders, 60000);
-  // Also run once after short delay
-  setTimeout(checkReminders, 3000);
-
-  // Expose for parent button (inline onclick still works)
   window.openParent = openParent;
   window.toggleNotif = toggleNotif;
 })();
