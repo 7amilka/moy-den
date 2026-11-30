@@ -146,7 +146,14 @@
     display: inline-block; margin-top: 3px;
   }
   .task.priority .box { border-color: var(--orange); }
-  .task.custom .box { border-color: #a78bfa; }
+  .task.custom .box { border-color: #a78bfa; background: rgba(167,139,250,0.15); }
+  .task.custom .task-title { color: #c4b5fd; }
+  .task.custom .note { color: #a78bfa; }
+  section.custom-section {
+    border-color: #7c3aed;
+    background: linear-gradient(135deg, #1e1b4b, #141e30);
+  }
+  section.custom-section h2 { color: #c4b5fd; }
 
   .actions {
     display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap;
@@ -306,16 +313,15 @@
       <h3>Панель родителя</h3>
 
       <div class="parent-section">
-        <h4 style="margin-top:0;">Настройки выбранного дня</h4>
-        <p id="parentDayName" style="margin-bottom:10px;"></p>
-        <label>
-          <input type="checkbox" id="noSectionCheck">
-          Нет секции сегодня (MMA / английский) — можно поспать дольше
-        </label>
+        <h4 style="margin-top:0;">Секции на неделю</h4>
+        <p style="margin-bottom:10px;font-size:0.85rem;">Сними галочку, если занятия не будет — можно поспать дольше</p>
+        <div id="weekSections">
+          <!-- filled by JS -->
+        </div>
       </div>
 
       <div class="parent-section">
-        <h4 style="margin-top:0;">Добавить задание</h4>
+        <h4 style="margin-top:0;">Дополнительные задания</h4>
         <input type="text" id="customTaskInput" placeholder="Например: Выкинуть мусор">
         <div style="display:flex;gap:8px;margin-bottom:8px;">
           <button class="btn primary" style="flex:1;" id="addTaskTodayBtn">На сегодня</button>
@@ -368,23 +374,26 @@
     return "planner_" + dateForIdx(idx);
   }
 
-  // --- Overrides & custom tasks ---
-  function getOverrides() {
-    try { return JSON.parse(localStorage.getItem("planner_overrides") || "{}"); } catch(e) { return {}; }
+  // --- Weekly section settings (true = section is ON) ---
+  function getWeekSections() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("planner_week_sections") || "null");
+      if (saved) return saved;
+    } catch(e) {}
+    // defaults: MMA Mon/Wed/Fri, English Tue/Thu
+    return { 0: true, 1: true, 2: true, 3: true, 4: true, 5: false, 6: false };
   }
-  function saveOverrides(obj) {
-    localStorage.setItem("planner_overrides", JSON.stringify(obj));
+  function saveWeekSections(obj) {
+    localStorage.setItem("planner_week_sections", JSON.stringify(obj));
   }
-  function isNoSection(idx) {
-    const o = getOverrides()[dateForIdx(idx)];
-    return o && o.noSection;
+  function isSectionOn(dayIdx) {
+    const ws = getWeekSections();
+    return !!ws[dayIdx];
   }
-  function setNoSection(idx, val) {
-    const o = getOverrides();
-    const key = dateForIdx(idx);
-    if (!o[key]) o[key] = {};
-    o[key].noSection = !!val;
-    saveOverrides(o);
+  function setSectionOn(dayIdx, val) {
+    const ws = getWeekSections();
+    ws[dayIdx] = !!val;
+    saveWeekSections(ws);
   }
 
   function getCustomTasks() {
@@ -398,11 +407,20 @@
   function tasksFor(dayIdx) {
     const t = [];
     const isWeekday = dayIdx <= 4;
-    const noSec = isNoSection(dayIdx);
-    const isMMA = !noSec && (dayIdx === 0 || dayIdx === 2 || dayIdx === 4);
-    const isEng = !noSec && (dayIdx === 1 || dayIdx === 3);
+    const sectionOn = isSectionOn(dayIdx);
+    const isMMA = sectionOn && (dayIdx === 0 || dayIdx === 2 || dayIdx === 4);
+    const isEng = sectionOn && (dayIdx === 1 || dayIdx === 3);
 
-    // УТРО — всегда базовые процедуры
+    // === CUSTOM TASKS ALWAYS FIRST (top) ===
+    const customs = getCustomTasks();
+    const todayStr = dateForIdx(dayIdx);
+    customs.forEach(function (c) {
+      if (c.allDays || c.date === todayStr) {
+        t.push({ g: "От родителей", t: c.text, n: "Дополнительное задание", custom: true, customId: c.id });
+      }
+    });
+
+    // УТРО
     if (isWeekday) {
       if (isMMA) {
         t.push({ g: "Утро", t: "Подъём", n: "Пора вставать — сегодня MMA", time: "07:45", p: true });
@@ -415,7 +433,6 @@
         t.push({ g: "Утро", t: "Быстрая разминка 5 минут", n: "Суставы + немного кардио" });
         t.push({ g: "Утро", t: "Английский", n: "Занятие 09:00–10:30", time: "09:00", p: true });
       } else {
-        // Будний без секции
         t.push({ g: "Утро", t: "Подъём", n: "Можно чуть подольше — секции нет", time: "09:00", p: true });
         t.push({ g: "Утро", t: "Чистка зубов и умывание" });
         t.push({ g: "Утро", t: "Быстрая разминка 5 минут" });
@@ -455,21 +472,12 @@
     t.push({ g: "Вечер", t: "Подготовка ко сну", n: "Душ, зубы, телефон на зарядку в другой комнате" });
     t.push({ g: "Вечер", t: "Лечь спать до 23:00", n: "Сон = сила и рост", time: "23:00", p: true });
 
-    // Custom tasks
-    const customs = getCustomTasks();
-    const todayStr = dateForIdx(dayIdx);
-    customs.forEach(function (c) {
-      if (c.allDays || c.date === todayStr) {
-        t.push({ g: "Дом", t: c.text, n: "Задание от родителя", custom: true, customId: c.id });
-      }
-    });
-
     return t;
   }
 
   function scheduleText(dayIdx) {
-    const noSec = isNoSection(dayIdx);
-    if (noSec) {
+    const sectionOn = isSectionOn(dayIdx);
+    if (!sectionOn && dayIdx <= 4) {
       return "<strong>Сегодня без секции</strong><br>Можно встать позже → утренние процедуры → школа 13:15–19:00 → дела → спорт → компьютер → сон 23:00";
     }
     if (dayIdx === 0 || dayIdx === 2 || dayIdx === 4) {
@@ -557,7 +565,7 @@
     const tasks = tasksFor(current);
     const state = loadState();
     const groups = {};
-    const order = ["Утро", "Спорт", "Школа", "Дом", "Вечер"];
+    const order = ["От родителей", "Утро", "Спорт", "Школа", "Дом", "Вечер"];
     const curBlock = current === tIdx ? currentBlockName() : "";
 
     tasks.forEach(function (item, idx) {
@@ -565,12 +573,13 @@
       groups[item.g].push(Object.assign({}, item, { idx: idx }));
     });
 
-    const icons = { "Утро": "🌅", "Школа": "🎒", "Спорт": "💪", "Дом": "🧹", "Вечер": "🌙" };
+    const icons = { "От родителей": "📌", "Утро": "🌅", "Школа": "🎒", "Спорт": "💪", "Дом": "🧹", "Вечер": "🌙" };
     let html = "";
     order.forEach(function (g) {
       if (!groups[g]) return;
       const isCur = g === curBlock;
-      html += '<section class="' + (isCur ? "current-block" : "") + '"><h2>' + (icons[g] || "•") + " " + g + (isCur ? " · сейчас" : "") + "</h2>";
+      const isCustomSec = g === "От родителей";
+      html += '<section class="' + (isCur ? "current-block" : "") + (isCustomSec ? " custom-section" : "") + '"><h2>' + (icons[g] || "•") + " " + g + (isCur ? " · сейчас" : "") + "</h2>";
       groups[g].forEach(function (item) {
         const done = !!state[item.idx];
         const cls = "task" + (done ? " done" : "") + (item.p ? " priority" : "") + (item.custom ? " custom" : "");
@@ -686,9 +695,7 @@
     if (val === getPin()) {
       document.getElementById("pinScreen").style.display = "none";
       document.getElementById("parentScreen").style.display = "block";
-      // Fill parent controls
-      document.getElementById("parentDayName").textContent = "День: " + DAYS_FULL[current];
-      document.getElementById("noSectionCheck").checked = isNoSection(current);
+      renderWeekSections();
       renderCustomList();
       renderHistory();
     } else {
@@ -697,11 +704,34 @@
     }
   }
 
-  document.getElementById("noSectionCheck").addEventListener("change", function () {
-    setNoSection(current, this.checked);
-    render();
-    showToast(this.checked ? "Секция отключена на этот день" : "Секция снова активна");
-  });
+  function renderWeekSections() {
+    const el = document.getElementById("weekSections");
+    const labels = {
+      0: "Пн — MMA 08:30",
+      1: "Вт — Английский 09:00",
+      2: "Ср — MMA 08:30",
+      3: "Чт — Английский 09:00",
+      4: "Пт — MMA 08:30"
+    };
+    let html = "";
+    [0,1,2,3,4].forEach(function (d) {
+      const on = isSectionOn(d);
+      html += '<label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:0.9rem;cursor:pointer;">';
+      html += '<input type="checkbox" data-day="' + d + '" ' + (on ? "checked" : "") + ' style="width:18px;height:18px;accent-color:var(--accent);">';
+      html += '<span>' + labels[d] + (on ? "" : ' <small style="color:var(--orange)">(отменено)</small>') + '</span>';
+      html += '</label>';
+    });
+    el.innerHTML = html;
+    el.querySelectorAll("input[type=checkbox]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        const day = parseInt(cb.getAttribute("data-day"), 10);
+        setSectionOn(day, cb.checked);
+        renderWeekSections();
+        render();
+        showToast(cb.checked ? "Секция включена" : "Секция отменена — можно поспать дольше");
+      });
+    });
+  }
 
   function renderCustomList() {
     const list = getCustomTasks();
